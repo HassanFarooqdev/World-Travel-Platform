@@ -12,13 +12,27 @@ from app.models import user, tour, booking, payment
 # Import routers
 from app.api import auth, users, tours, bookings, payments, admin, chatbot
 
-# Create all tables
-Base.metadata.create_all(bind=engine)
+# On Vercel the filesystem is read-only except /tmp, and /tmp doesn't
+# persist between invocations. Uploaded files won't survive there, but
+# at minimum the app must not crash trying to write to disk.
+IS_SERVERLESS = bool(os.environ.get("VERCEL"))
+if IS_SERVERLESS and not os.path.isabs(settings.UPLOAD_DIR):
+    settings.UPLOAD_DIR = os.path.join("/tmp", settings.UPLOAD_DIR)
 
-# Create upload directories
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-os.makedirs(os.path.join(settings.UPLOAD_DIR, "tours"), exist_ok=True)
-os.makedirs(os.path.join(settings.UPLOAD_DIR, "avatars"), exist_ok=True)
+try:
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    os.makedirs(os.path.join(settings.UPLOAD_DIR, "tours"), exist_ok=True)
+    os.makedirs(os.path.join(settings.UPLOAD_DIR, "avatars"), exist_ok=True)
+except OSError:
+    pass
+
+# Create all tables. A bad DATABASE_URL must not take down the whole
+# function on every cold start - log it and let requests that touch
+# the DB fail individually instead.
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as exc:
+    print(f"[startup] failed to create tables: {exc}")
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -38,7 +52,8 @@ app.add_middleware(
 )
 
 # Static files for uploads
-app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+if os.path.isdir(settings.UPLOAD_DIR):
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 # Include routers
 app.include_router(auth.router, prefix="/api/v1")

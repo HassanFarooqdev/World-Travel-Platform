@@ -10,13 +10,8 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     DEBUG: bool = True
 
-    # Database
-    DATABASE_URL: str = "mysql+pymysql://root:password@localhost:3306/travel_db"
-    DB_HOST: str = "localhost"
-    DB_PORT: int = 3306
-    DB_NAME: str = "travel_db"
-    DB_USER: str = "root"
-    DB_PASSWORD: str = "password"
+    # Database (Supabase PostgreSQL)
+    DATABASE_URL: str = "postgresql://postgres:password@db.your-project.supabase.co:5432/postgres"
 
     # JWT
     SECRET_KEY: str = "change-this-secret-key-in-production"
